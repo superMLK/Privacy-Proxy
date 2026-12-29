@@ -1,0 +1,7 @@
+// 會公開的建置設定。個人設定請放在 Local.xcconfig（不會被 Git 追蹤）。
+
+APP_BUNDLE_ID = io.github.privacyproxy.custody
+CODE_SIGN_STYLE = Automatic
+
+// 放在最後，Local.xcconfig 的值才能覆寫上面的預設值；檔案不存在也不會出錯。
+#include? "Local.xcconfig"

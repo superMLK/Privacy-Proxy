@@ -51,7 +51,7 @@ class MerchantApi(unittest.TestCase):
 
     def test_register_rejects_bad_input(self):
         ok = {"username": "t_" + uuid.uuid4().hex[:12], "password": "correct-horse", "profile": PROFILE}
-        for change in ({"username": "a b"}, {"username": None}, {"password": "short"}, {"profile": None},
+        for change in ({"username": "a b"}, {"username": None}, {"password": "short"}, {"password": "密" * 25}, {"profile": None},
                        {"profile": {**PROFILE, "name": ""}}, {"profile": {**PROFILE, "address": "x" * 201}}):
             with self.subTest(change):
                 self.assertEqual(400, Client().call("POST", "/api/register", {**ok, **change})[0])

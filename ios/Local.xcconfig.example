@@ -1,0 +1,7 @@
+// 複製成 Local.xcconfig（同一個資料夾）後填寫。Local.xcconfig 不會被 Git 追蹤。
+
+// Apple 團隊代號（10 個英數字元）。取得方式見 README.md。
+DEVELOPMENT_TEAM = XXXXXXXXXX
+
+// 免費 Apple 帳號需要全世界唯一的 bundle identifier，請換成自己的字串。
+APP_BUNDLE_ID = io.github.yourname.custody

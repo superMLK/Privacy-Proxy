@@ -7,6 +7,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.nio.charset.StandardCharsets;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -29,8 +30,7 @@ import org.springframework.web.server.ResponseStatusException;
 class AccountController {
     record Register(
             @NotNull @Pattern(regexp = "[a-zA-Z0-9_]{3,30}") String username,
-            // BCrypt 只處理前 72 個位元組
-            @NotNull @Size(min = 8, max = 72) String password,
+            @NotNull @Size(min = 8) String password,
             @NotNull @Valid Pii profile) {
     }
 
@@ -59,6 +59,10 @@ class AccountController {
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
     Created register(@Valid @RequestBody Register r) {
+        // BCrypt 只接受 72 個位元組；一個中文字佔 3 個，所以不能用字元數判斷
+        if (r.password().getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
         try {
             return new Created(members.create(r.username(), passwords.encode(r.password()), r.profile()));
         } catch (DuplicateKeyException e) {

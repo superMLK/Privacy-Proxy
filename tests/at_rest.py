@@ -29,7 +29,7 @@ def sql(group, query):
 
 
 def search(group, path, needles):
-    out = run("docker", "run", "--rm", "-i", "--network", "none", "-v", f"{PROJECT}_{group}-data:/data:ro",
+    out = run("docker", "run", "--rm", "-i", "--user", "0", "--network", "none", "-v", f"{PROJECT}_{group}-data:/data:ro",
               "--entrypoint", "python3", IMAGE, "-c", SEARCH, stdin=json.dumps([path, needles]))
     return set(json.loads(out))
 

@@ -1,10 +1,10 @@
-FROM python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f
-RUN S=http://snapshot.debian.org/archive P=20261228T000000Z \
- && rm -f /etc/apt/sources.list.d/* \
- && printf 'deb [check-valid-until=no] %s trixie main\ndeb [check-valid-until=no] %s trixie-security main\n' \
-      "$S/debian/$P" "$S/debian-security/$P" > /etc/apt/sources.list \
- && apt-get update -qq \
- && apt-get install -y -qq --no-install-recommends softhsm2 opensc >/dev/null \
- && rm -rf /var/lib/apt/lists/*
+# 使用 Alpine：Debian 基底長期帶有尚無修補版本的高風險弱點，無法通過映像掃描
+FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+# shortcut: Alpine 沒有可固定日期的套件快照，每次建置會取得當下的修補版本；需要逐位元重現時改用自建套件鏡像
+RUN apk upgrade --no-cache && apk add --no-cache python3 softhsm opensc
+# 新建立的 volume 會沿用這些目錄的擁有者。26 是資料庫容器的使用者
+RUN mkdir -p /out/a-app /out/a-db /out/b-app /out/b-db /out/b-kms /out/b-tde /out/seed \
+ && chown -R 10001:10001 /out && chown 26:26 /out/b-tde && chmod 700 /out/* && chmod 750 /out/a-db /out/b-db
 COPY init.sh seed.py /init/
+USER 10001:10001
 ENTRYPOINT ["/init/init.sh"]

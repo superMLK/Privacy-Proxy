@@ -27,3 +27,45 @@ test-kms:
 	docker build -q --target kms-test -t privacy-proxy-local/kms-test merchant
 	docker run --rm --network none --read-only --tmpfs /tmp --cap-drop ALL \
 	  -v privacy-proxy_b-app:/run/merchant:ro -v privacy-proxy_b-kms:/run/kms:ro privacy-proxy-local/kms-test
+
+GITLEAKS_IMAGE = ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+SEMGREP_IMAGE = semgrep/semgrep:1.190.0@sha256:7addb2e70ff1a67e571b3b5ace219c6148b3cb0ba533008a6e1cf5d6ef164402
+TRIVY_IMAGE = aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+
+.PHONY: t12 check scan-secrets scan-code scan-config scan-images scan-merchant
+t12:
+	python3 tests/t12.py
+
+check: ## 不需要啟動服務的檢查
+	tests/repo-boundary.sh
+	python3 tests/check_pins.py
+	python3 -m unittest arena/test_*.py tests/test_*.py
+
+scan-secrets:
+	docker run --rm --network none -v "$(CURDIR):/repo:ro" $(GITLEAKS_IMAGE) git --redact --no-banner /repo
+
+SEMGREP = docker run --rm -v "$(CURDIR):/src:ro" -w /src $(SEMGREP_IMAGE) semgrep scan --metrics=off --disable-version-check
+scan-code:
+	$(SEMGREP) --error --severity ERROR --severity WARNING \
+	  --config p/python --config p/dockerfile --config p/github-actions --config p/swift .
+
+TRIVY = docker run --rm -v privacy-proxy-trivy:/root/.cache/trivy -v "$(CURDIR)/build:/work" $(TRIVY_IMAGE)
+scan-config:
+	docker run --rm -v "$(CURDIR):/repo:ro" $(TRIVY_IMAGE) config --quiet --severity HIGH,CRITICAL --exit-code 1 \
+	  --skip-dirs private,openspec,.claude,.agents /repo
+
+# 每個自建映像都產生 SBOM。商戶映像只報告弱點，其他映像有 High 以上就失敗。
+IMAGES = init merchant
+scan-images:
+	mkdir -p build/sbom
+	for i in $(IMAGES); do docker save -o build/$$i.tar privacy-proxy-local/$$i && \
+	  $(TRIVY) image --quiet --input /work/$$i.tar --format cyclonedx --output /work/sbom/$$i.cdx.json || exit 1; done
+	for i in $(IMAGES); do code=1; [ $$i = merchant ] && code=0; echo "== $$i"; \
+	  $(TRIVY) image --quiet --input /work/$$i.tar --scanners vuln --severity HIGH,CRITICAL --exit-code $$code || exit 1; done
+	rm -f build/*.tar
+
+scan-merchant: ## 結果寫進不公開的 private/
+	mkdir -p private/scan
+	docker run --rm -v "$(CURDIR)/merchant:/src:ro" -v "$(CURDIR)/private/scan:/out" -w /src $(SEMGREP_IMAGE) \
+	  semgrep scan --metrics=off --disable-version-check --quiet --config p/java --config p/security-audit --config p/owasp-top-ten --json --output /out/merchant.json .
+	@python3 -c 'import json; r = json.load(open("private/scan/merchant.json"))["results"]; print(f"{len(r)} 項結果已寫入 private/scan/merchant.json")'

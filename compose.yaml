@@ -10,6 +10,7 @@ x-db: &db
   <<: *hardened
   image: percona/percona-distribution-postgresql:18@sha256:9df9e96bac437b2964f77119aaa697fb4774de35c89d43b47f4933b83bd6fc4e
   tmpfs: ["/tmp", "/var/run/postgresql:uid=26,gid=26"]
+  group_add: ["10001"] # 讀取初始化容器產生的密碼檔
   healthcheck:
     # 初始化期間只開 socket，所以要用 TCP 檢查
     test: [CMD, pg_isready, -h, 127.0.0.1, -U, shop, -d, shop]
@@ -30,8 +31,6 @@ services:
     image: privacy-proxy-local/init
     pull_policy: build
     <<: *hardened
-    # 只在啟動時執行一次，需要把檔案交給不同的使用者
-    cap_add: [CHOWN, DAC_OVERRIDE]
     network_mode: none
     environment:
       SEED: ${SEED:-demo}

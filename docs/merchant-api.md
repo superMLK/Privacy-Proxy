@@ -22,7 +22,7 @@
 
 請求：`{"username": "alice_1", "password": "至少 8 個字元", "profile": Profile}`
 
-`username` 為 3 到 30 個英文字母、數字或底線；`password` 為 8 到 72 個字元。
+`username` 為 3 到 30 個英文字母、數字或底線；`password` 至少 8 個字元，且 UTF-8 編碼後不超過 72 個位元組。
 
 - `201`：`{"id": 101}`
 - `409`：帳號已存在

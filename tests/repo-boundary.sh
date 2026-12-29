@@ -9,4 +9,7 @@ if [ -n "$bad" ]; then
   echo "$bad" >&2
   exit 1
 fi
+if git grep --cached -n "DEVELOPMENT_TEAM = " -- '*.pbxproj'; then
+  echo "Apple 團隊代號請放在 ios/Local.xcconfig" >&2; exit 1
+fi
 echo "公開邊界檢查通過"

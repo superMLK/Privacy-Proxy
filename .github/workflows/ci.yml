@@ -25,6 +25,7 @@ jobs:
       - run: docker compose up -d --build --wait
       - run: make test-api
       - run: make test-kms
+      - run: python3 tests/at_rest.py
 
   pins:
     runs-on: ubuntu-24.04

@@ -1,0 +1,3 @@
+# 商戶網站是實驗的對照組，掃描結果不公開，只在本機執行 make scan-merchant
+paths-ignore:
+  - merchant

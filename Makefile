@@ -69,3 +69,12 @@ scan-merchant: ## 結果寫進不公開的 private/
 	docker run --rm -v "$(CURDIR)/merchant:/src:ro" -v "$(CURDIR)/private/scan:/out" -w /src $(SEMGREP_IMAGE) \
 	  semgrep scan --metrics=off --disable-version-check --quiet --config p/java --config p/security-audit --config p/owasp-top-ten --json --output /out/merchant.json .
 	@python3 -c 'import json; r = json.load(open("private/scan/merchant.json"))["results"]; print(f"{len(r)} 項結果已寫入 private/scan/merchant.json")'
+
+.PHONY: build-ios test-ios
+IOS_DESTINATION = platform=iOS Simulator,name=iPhone 17,OS=26.0
+XCODEBUILD = xcodebuild -project ios/PrivacyProxy.xcodeproj -scheme PrivacyProxy -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO
+build-ios:
+	$(XCODEBUILD) -destination 'generic/platform=iOS Simulator' build
+
+test-ios:
+	$(XCODEBUILD) -destination '$(IOS_DESTINATION)' -collect-test-diagnostics never test

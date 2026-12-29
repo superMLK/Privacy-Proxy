@@ -1,0 +1,11 @@
+#!/bin/sh
+# 掃描工具不存在時拒絕 commit，不略過檢查。
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "找不到 gitleaks，已拒絕 commit。安裝方式：brew install gitleaks" >&2
+  exit 1
+fi
+gitleaks git --staged --pre-commit --redact --verbose --no-banner || {
+  echo "偵測到疑似密鑰，已拒絕 commit。檔案與行號見上方 File、Line。" >&2
+  exit 1
+}
+exec tests/repo-boundary.sh

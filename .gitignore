@@ -1,0 +1,17 @@
+# 不公開的內容，說明見 README
+/private/
+/openspec/
+/.claude/
+/.agents/
+/Privacy-Proxy 可行性評估與實作計劃書/
+/ios/Local.xcconfig
+
+# 建置產物與系統檔案
+.DS_Store
+.gradle/
+build/
+DerivedData/
+xcuserdata/
+__pycache__/
+.idea/
+.vscode/

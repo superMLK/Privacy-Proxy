@@ -1,0 +1,6 @@
+body { font: 16px/1.6 system-ui, sans-serif; max-width: 60rem; margin: 0 auto; padding: 1rem; }
+label { display: block; margin: .5rem 0; }
+input, select, button { font: inherit; padding: .3rem .5rem; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 1px solid #bbb; padding: .4rem; text-align: left; vertical-align: top; }
+[role=status] { min-height: 1.6em; font-weight: bold; }

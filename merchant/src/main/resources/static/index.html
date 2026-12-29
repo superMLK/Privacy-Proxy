@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>示範商店</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="shop.js"></script>
+<h1>示範商店</h1>
+<p>這是測試環境，請勿輸入真實資料。</p>
+<p id="status" role="status"></p>
+
+<main id="guest" hidden>
+  <h2>登入</h2>
+  <form id="login">
+    <label>帳號 <input name="username" autocomplete="username" required></label>
+    <label>密碼 <input name="password" type="password" autocomplete="current-password" required></label>
+    <button>登入</button>
+  </form>
+  <h2>註冊</h2>
+  <form id="register">
+    <label>帳號 <input name="username" autocomplete="username" pattern="[a-zA-Z0-9_]{3,30}" required></label>
+    <label>密碼（至少 8 個字元） <input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required></label>
+    <label>姓名 <input name="name" maxlength="50" required></label>
+    <label>電話 <input name="phone" maxlength="30" required></label>
+    <label>地址 <input name="address" maxlength="200" required></label>
+    <button>註冊</button>
+  </form>
+</main>
+
+<main id="member" hidden>
+  <p>你好，<span id="who"></span> <button id="logout">登出</button></p>
+  <h2>下單</h2>
+  <form id="order">
+    <label>商品 <select name="productId" id="products"></select></label>
+    <label>數量 <input name="quantity" type="number" min="1" max="99" value="1" required></label>
+    <label>收件人 <input name="name" maxlength="50" required></label>
+    <label>電話 <input name="phone" maxlength="30" required></label>
+    <label>地址 <input name="address" maxlength="200" required></label>
+    <button>送出訂單</button>
+  </form>
+  <h2>我的訂單</h2>
+  <form id="search">
+    <label>商品名稱 <input name="keyword"></label>
+    <button>搜尋</button>
+  </form>
+  <table>
+    <thead><tr><th>編號</th><th>商品</th><th>數量</th><th>金額</th><th>狀態</th><th>明細</th></tr></thead>
+    <tbody id="orders"></tbody>
+  </table>
+  <section id="detail" hidden aria-live="polite">
+    <h2>訂單明細</h2>
+    <p id="detail-text"></p>
+  </section>
+</main>

@@ -1,0 +1,147 @@
+# 基礎設定：沒有任何對外連接埠，容器也無法連外。平常使用時會自動合併 compose.override.yaml。
+name: privacy-proxy
+
+x-hardened: &hardened
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+
+x-db: &db
+  <<: *hardened
+  image: percona/percona-distribution-postgresql:18@sha256:9df9e96bac437b2964f77119aaa697fb4774de35c89d43b47f4933b83bd6fc4e
+  tmpfs: ["/tmp", "/var/run/postgresql:uid=26,gid=26"]
+  healthcheck:
+    # 初始化期間只開 socket，所以要用 TCP 檢查
+    test: [CMD, pg_isready, -h, 127.0.0.1, -U, shop, -d, shop]
+    interval: 2s
+    retries: 60
+
+x-merchant: &merchant
+  <<: *hardened
+  build: ./merchant
+  image: privacy-proxy-local/merchant
+  pull_policy: build
+  tmpfs: ["/tmp"]
+  mem_limit: 512m
+
+services:
+  init:
+    build: ./deploy/init
+    image: privacy-proxy-local/init
+    pull_policy: build
+    <<: *hardened
+    # 只在啟動時執行一次，需要把檔案交給不同的使用者
+    cap_add: [CHOWN, DAC_OVERRIDE]
+    network_mode: none
+    environment:
+      SEED: ${SEED:-demo}
+    tmpfs: ["/tmp"]
+    volumes:
+      - a-app:/out/a-app
+      - a-dbsecret:/out/a-db
+      - b-app:/out/b-app
+      - b-dbsecret:/out/b-db
+      - b-kms:/out/b-kms
+      - b-tde:/out/b-tde
+      - seed:/out/seed
+
+  db-a:
+    <<: *db
+    environment: &db-env
+      POSTGRES_PASSWORD_FILE: /run/db/admin-password
+    depends_on: &after-init
+      init: {condition: service_completed_successfully}
+    networks: [a-data]
+    volumes:
+      - a-data:/data/db
+      - a-dbsecret:/run/db:ro
+      - ./deploy/db:/docker-entrypoint-initdb.d:ro
+
+  db-b:
+    <<: *db
+    command: [postgres, -c, shared_preload_libraries=pg_tde]
+    environment:
+      <<: *db-env
+      TDE: "on"
+    depends_on: *after-init
+    networks: [b-data]
+    volumes:
+      - b-data:/data/db
+      - b-tde:/tde
+      - b-dbsecret:/run/db:ro
+      - ./deploy/db:/docker-entrypoint-initdb.d:ro
+
+  # 一次性的載入模式：假資料只掛載給它，執行中的商戶看不到
+  load-a:
+    <<: *merchant
+    environment: &env-a
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db-a:5432/shop
+      MERCHANT_PIIMODE: plain
+    command: &load [--spring.main.web-application-type=none, --spring.sql.init.mode=always, --merchant.seed-file=/seed/seed.json]
+    depends_on:
+      db-a: {condition: service_healthy}
+    networks: [a-data]
+    volumes:
+      - a-app:/run/merchant:ro
+      - seed:/seed:ro
+
+  load-b:
+    <<: *merchant
+    environment: &env-b
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db-b:5432/shop
+      MERCHANT_PIIMODE: encrypted
+    command: *load
+    depends_on:
+      db-b: {condition: service_healthy}
+    networks: [b-data]
+    volumes:
+      - b-app:/run/merchant:ro
+      - b-kms:/run/kms:ro
+      - seed:/seed:ro
+
+  merchant-a:
+    <<: *merchant
+    environment: *env-a
+    depends_on:
+      load-a: {condition: service_completed_successfully}
+    networks: [a-front, a-data]
+    volumes:
+      - a-app:/run/merchant:ro
+    healthcheck: &health
+      test: [CMD, bash, -c, "exec 3<>/dev/tcp/127.0.0.1/8080; printf 'GET /api/products HTTP/1.0\\r\\n\\r\\n' >&3; head -1 <&3 | grep -q ' 200'"]
+      interval: 3s
+      retries: 40
+
+  merchant-b:
+    <<: *merchant
+    environment: *env-b
+    depends_on:
+      load-b: {condition: service_completed_successfully}
+    networks: [b-front, b-data]
+    volumes:
+      - b-app:/run/merchant:ro
+      - b-kms:/run/kms:ro
+    healthcheck: *health
+
+# internal 擋下外部網路；isolated 再擋下主機。只用 internal 時，容器仍能經由橋接位址連到主機服務。
+x-net: &isolated
+  internal: true
+  driver_opts:
+    com.docker.network.bridge.gateway_mode_ipv4: isolated
+
+networks:
+  a-front: *isolated
+  a-data: *isolated
+  b-front: *isolated
+  b-data: *isolated
+
+volumes:
+  a-app:
+  a-dbsecret:
+  a-data:
+  b-app:
+  b-dbsecret:
+  b-data:
+  b-kms:
+  b-tde:
+  seed:

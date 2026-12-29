@@ -1,0 +1,11 @@
+# 平常以瀏覽器使用時才開放，而且只綁定本機。擂台不會載入這個檔案。
+services:
+  merchant-a:
+    ports: ["127.0.0.1:8081:8080"]
+    networks: [a-front, a-data, browser]
+  merchant-b:
+    ports: ["127.0.0.1:8082:8080"]
+    networks: [b-front, b-data, browser]
+
+networks:
+  browser:

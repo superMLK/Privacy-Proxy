@@ -1,0 +1,36 @@
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '4.2.1'
+}
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(21) }
+}
+
+repositories { mavenCentral() }
+
+dependencies {
+    def bom = platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES)
+    implementation bom
+    implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+    implementation 'org.springframework.boot:spring-boot-starter-jdbc'
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+    runtimeOnly 'org.postgresql:postgresql'
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testRuntimeOnly 'org.junit.platform:junit-platform-console'
+}
+
+test {
+    // KMS 測試需要 SoftHSM，只在商戶映像內執行（make test-kms）
+    useJUnitPlatform { excludeTags 'kms' }
+}
+
+bootJar { archiveFileName = 'merchant.jar' }
+
+// 供映像內的 KMS 測試使用
+tasks.register('testLibs', Sync) {
+    from sourceSets.test.runtimeClasspath.filter { it.name.endsWith('.jar') }
+    into layout.buildDirectory.dir('test-libs')
+}

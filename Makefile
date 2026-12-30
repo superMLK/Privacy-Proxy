@@ -52,7 +52,7 @@ scan-code:
 TRIVY = docker run --rm -v privacy-proxy-trivy:/root/.cache/trivy -v "$(CURDIR)/build:/work" $(TRIVY_IMAGE)
 scan-config:
 	docker run --rm -v "$(CURDIR):/repo:ro" $(TRIVY_IMAGE) config --quiet --severity HIGH,CRITICAL --exit-code 1 \
-	  --skip-dirs private,.supermilk,.claude,.agents /repo
+	  --skip-dirs merchant,private,.supermilk,.claude,.agents /repo
 
 # 每個自建映像都產生 SBOM。商戶映像只報告弱點，其他映像有 High 以上就失敗。
 IMAGES = init merchant
@@ -68,6 +68,8 @@ scan-merchant: ## 結果寫進不公開的 private/
 	mkdir -p private/scan
 	docker run --rm -v "$(CURDIR)/merchant:/src:ro" -v "$(CURDIR)/private/scan:/out" -w /src $(SEMGREP_IMAGE) \
 	  semgrep scan --metrics=off --disable-version-check --quiet --config p/java --config p/security-audit --config p/owasp-top-ten --json --output /out/merchant.json .
+	docker run --rm -v "$(CURDIR)/merchant:/src:ro" -v "$(CURDIR)/private/scan:/out" $(TRIVY_IMAGE) \
+	  config --quiet --severity HIGH,CRITICAL --format json --output /out/merchant-config.json /src
 	@python3 -c 'import json; r = json.load(open("private/scan/merchant.json"))["results"]; print(f"{len(r)} 項結果已寫入 private/scan/merchant.json")'
 
 .PHONY: build-ios test-ios

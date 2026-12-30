@@ -9,7 +9,8 @@ import subprocess
 import sys
 
 _LOCAL_PREFIX = "privacy-proxy-local/"
-_DIGEST_RE = re.compile(r"@sha256:[0-9a-fA-F]{64}$")
+# 整個字串都要檢查：只看結尾的話，"x@sha256:…（引號不成對）或 evil x@sha256:… 也會過關
+_DIGEST_RE = re.compile(r"""^[^\s"'$]+@sha256:[0-9a-fA-F]{64}$""")
 _ACTION_PIN_RE = re.compile(
     r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/[^@\s/]+)*@[0-9a-fA-F]{40}$"
 )
@@ -21,14 +22,15 @@ _COPY_FROM_RE = re.compile(r"(?:^|\s)--from=(\S+)", re.IGNORECASE)
 _MOUNT_RE = re.compile(r"--mount=(\S+)", re.IGNORECASE)
 
 
-def _yaml_key(key: str) -> re.Pattern[str]:
-    # 鍵可能加引號，或寫在單行對應 {image: x} 裡
-    return re.compile(rf"""(?:^|[{{,]\s*|-\s+)["']?{key}["']?\s*:(?:\s+|$)(.*)$""")
-
-
-_YAML_IMAGE_RE = _yaml_key("image")
-_YAML_CONTAINER_RE = _yaml_key("container")
-_YAML_USES_RE = _yaml_key("uses")
+# 鍵可能加引號或寫在單行對應 {image: x} 裡；清單符號只認行首、{ 與 , 之後，
+# 以免把文字值裡的「- uses:」當成鍵
+_YAML_KEY_RE = re.compile(
+    r"""(?:^|[{,])\s*(?:(?:---|[-?:])\s+)*["']?(image|container|uses)["']?\s*:(?=\s|$)"""
+)
+# 引號值的結尾引號後面只能接分隔符號或註解
+_YAML_QUOTED_RE = re.compile(
+    r"""("[^"\\]*(?:\\.[^"\\]*)*"|'[^']*(?:''[^']*)*')(?=\s*(?:$|[,}\]])|\s+#)"""
+)
 _VAR_IMAGE_RE = re.compile(
     r"^(?:export\s+|-\s+)?([A-Za-z_][A-Za-z0-9_]*_IMAGE)\s*(?:[:?]?=(?!=)|:(?!:))\s*(.+)$"
 )
@@ -65,8 +67,22 @@ def _strip_inline_comment(text: str) -> str:
 
 
 def _yaml_value(text: str) -> str:
-    text = _strip_inline_comment(text)
-    return text if text[:1] in ('"', "'") else re.split(r"[,}]", text)[0].strip()
+    if text[:1] in ('"', "'"):
+        # 寫法不完整時原樣交給檢查端擋下
+        quoted = _YAML_QUOTED_RE.match(text)
+        return quoted[1] if quoted else text.strip()
+    return re.split(r"[,}]", _strip_inline_comment(text))[0].strip()
+
+
+def _yaml_code(line: str) -> str:
+    """去掉行尾註解；無法確定是註解時保留整行，寧可多比對。"""
+    code = _strip_inline_comment(line)
+    before, _, comment = line[len(code) :].partition("#")
+    # YAML 只認空格或 Tab 後的 #（全形空格不算）；撇號會讓引號判斷錯位，
+    # 而真正的鍵若在引號字串後面，被切掉的部分一定含有引號
+    if not before.endswith((" ", "\t")) or '"' in comment or "'" in comment:
+        return line
+    return code
 
 
 def _unquote(text: str) -> str:
@@ -76,7 +92,7 @@ def _unquote(text: str) -> str:
 
 
 def _has_digest(ref: str) -> bool:
-    return "$" not in ref and _DIGEST_RE.search(ref) is not None
+    return _DIGEST_RE.search(ref) is not None
 
 
 def _is_local_image(ref: str) -> bool:
@@ -179,51 +195,35 @@ def _check_yaml(rel_posix: str, is_github: bool, lines: list[str]) -> tuple[list
     refs = 0
 
     for line_no, line in enumerate(lines, start=1):
-        stripped = line.lstrip()
+        # BOM 不算空白，要另外去掉，否則行首的鍵會漏掉
+        stripped = line.lstrip().lstrip("\ufeff").lstrip()
         if not stripped or stripped.startswith("#"):
             continue
 
-        img_match = _YAML_IMAGE_RE.search(stripped)
-        if img_match:
-            raw_val = _yaml_value(img_match.group(1))
-            if raw_val:
-                val = _unquote(raw_val)
-                refs += 1
-                err = _check_image_ref(rel_posix, line_no, "image:", val)
+        code = _yaml_code(stripped)
+        keys = list(_YAML_KEY_RE.finditer(code))
+        # 每個值只取到下一個鍵為止，也避免鍵很多的長行讓時間以平方成長
+        for match, following in zip(keys, keys[1:] + [None]):
+            key = match[1]
+            if key == "uses" and not is_github:
+                continue
+            end = following.start() if following else None
+            raw_val = _yaml_value(code[match.end() : end].lstrip())
+            if not raw_val:
+                continue
+            val = _unquote(raw_val)
+            refs += 1
+            if key != "uses":
+                err = _check_image_ref(rel_posix, line_no, f"{key}:", val)
                 if err:
                     issues.append(err)
-            continue
-
-        container_match = _YAML_CONTAINER_RE.search(stripped)
-        if container_match:
-            raw_val = _yaml_value(container_match.group(1))
-            if raw_val:
-                val = _unquote(raw_val)
-                refs += 1
-                err = _check_image_ref(rel_posix, line_no, "container:", val)
-                if err:
-                    issues.append(err)
-            continue
-
-        if is_github:
-            uses_match = _YAML_USES_RE.search(stripped)
-            if uses_match:
-                raw_val = _yaml_value(uses_match.group(1))
-                if not raw_val:
-                    continue
-                val = _unquote(raw_val)
-                refs += 1
-                if val.startswith("./"):
-                    continue
-                if val.startswith("docker://"):
-                    if not _has_digest(val):
-                        issues.append(
-                            f"{rel_posix}:{line_no}: docker:// action 必須鎖定 sha256 digest（{val}）"
-                        )
-                elif not _ACTION_PIN_RE.match(val):
-                    issues.append(
-                        f"{rel_posix}:{line_no}: uses action 必須鎖定為 40 位十六進位 SHA（{val}）"
-                    )
+            elif val.startswith("./"):
+                continue
+            elif val.startswith("docker://"):
+                if not _has_digest(val):
+                    issues.append(f"{rel_posix}:{line_no}: docker:// action 必須鎖定 sha256 digest（{val}）")
+            elif not _ACTION_PIN_RE.match(val):
+                issues.append(f"{rel_posix}:{line_no}: uses action 必須鎖定為 40 位十六進位 SHA（{val}）")
 
     return issues, refs
 

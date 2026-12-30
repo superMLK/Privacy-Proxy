@@ -4,11 +4,16 @@
 /.supermilk/
 /.claude/
 /.agents/
-/AGENTS.md
-/CLAUDE.md
-/skills-lock.json
-/Privacy-Proxy 可行性評估與實作計劃書/
-/ios/Local.xcconfig
+AGENTS.md
+CLAUDE.md
+skills-lock.json
+*計劃書*
+Local.xcconfig
+.env*
+*.pem
+*.p12
+*.key
+*.mobileprovision
 
 # 建置產物與系統檔案
 .DS_Store

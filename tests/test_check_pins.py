@@ -133,6 +133,14 @@ class TestCheckPins(unittest.TestCase):
             self.assertTrue(lines[1].startswith("deploy.yaml:5: "))
             self.assertTrue(lines[2].startswith("deploy.yaml:7: "))
 
+    def test_long_invalid_action_is_rejected_quickly(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _init_repo_and_add(root, {".github/workflows/a.yml": "steps:\n  - uses: a/b" + "/!" * 40 + "\n"})
+            proc = subprocess.run([sys.executable, SCRIPT, str(root)], capture_output=True, text=True, timeout=10)
+            self.assertEqual(proc.returncode, 1)
+            self.assertIn("a.yml:2", proc.stdout)
+
     def test_github_uses_valid_and_invalid(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

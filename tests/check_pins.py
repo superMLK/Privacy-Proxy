@@ -11,7 +11,7 @@ import sys
 _LOCAL_PREFIX = "privacy-proxy-local/"
 _DIGEST_RE = re.compile(r"@sha256:[0-9a-fA-F]{64}$")
 _ACTION_PIN_RE = re.compile(
-    r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/[^@\s]+)*@[0-9a-fA-F]{40}$"
+    r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/[^@\s/]+)*@[0-9a-fA-F]{40}$"
 )
 
 _SYNTAX_RE = re.compile(r"^#\s*syntax\s*=\s*(\S+)", re.IGNORECASE)

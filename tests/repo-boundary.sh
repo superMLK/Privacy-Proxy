@@ -3,7 +3,7 @@
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 bad=$(git -c core.quotePath=false ls-files | grep -E \
-  '^(private|openspec|\.claude|\.agents)/|計劃書|(^|/)(Local\.xcconfig|\.DS_Store|\.env[^/]*)$|\.(pem|p12|key|mobileprovision)$' || true)
+  '^(private|openspec|\.supermilk|\.claude|\.agents)/|計劃書|(^|/)(Local\.xcconfig|\.DS_Store|\.env[^/]*|AGENTS\.md|CLAUDE\.md|skills-lock\.json)$|\.(pem|p12|key|mobileprovision)$' || true)
 if [ -n "$bad" ]; then
   echo "下列檔案不可公開，請以 git rm --cached 移除：" >&2
   echo "$bad" >&2

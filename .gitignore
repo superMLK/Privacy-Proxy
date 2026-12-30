@@ -1,8 +1,12 @@
 # 不公開的內容，說明見 README
 /private/
 /openspec/
+/.supermilk/
 /.claude/
 /.agents/
+/AGENTS.md
+/CLAUDE.md
+/skills-lock.json
 /Privacy-Proxy 可行性評估與實作計劃書/
 /ios/Local.xcconfig
 

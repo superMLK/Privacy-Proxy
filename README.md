@@ -34,5 +34,5 @@ docker compose up     # 啟動 A（http://127.0.0.1:8081）與 B（http://127.0.
 ## 注意事項
 
 - **不要在這個目錄執行 `git clean -x`**。它會刪除沒有公開的本機文件與實驗紀錄。這些檔案可以用 `make save-planning` 另外保存在專案旁邊的 `Privacy-Proxy-planning.git`，但那裡也只在同一顆硬碟上，不是異地備份。
-- 安全測試的範圍見 [docs/redteam-scope.md](docs/redteam-scope.md)。
+- 安全測試只針對本專案在自己電腦上啟動的容器，只使用自動產生的假個資，並且禁止擂台內的容器連到外部網路。完整範圍見 [docs/redteam-scope.md](docs/redteam-scope.md)。
 - 目前沒有指定授權條款。你可以閱讀這些程式碼，但尚未取得使用授權。
